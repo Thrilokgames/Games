@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Meow Run</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#173f35}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Meow Run game"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const W=480;let H,G,k;
+function resize(){
+  k=Math.min(innerWidth/W,innerHeight/270);
+  c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio;
+  H=innerHeight/k;G=H*0.75;
+}
+addEventListener('resize',resize);resize();
+const FUR=['#D4A373','#9CA3AF','#E29578','#F2CC8F','#8D99AE','#B5838D','#6D597A','#457B9D','#2A9D8F','#E76F51'];
+const SKY=['#CFE8F3','#FDE2CE','#E8D5F2','#FDEEDC','#D6EAF8','#F8E1E7','#E0F0E3','#2C3E50','#3A1F4D','#1B1033'];
+const LAND=['#CDE7C2','#E7D3B8','#D4C2E0','#E6C79C','#AED6C5','#E6C3CE','#C7DCC9','#1a2733','#241530','#0f0a1f'];
+let state='ready',score,stage,y,vy,obs,mouse,coins,wait,mwait,banner,t,overAt=0,best=0;
+try{best=+localStorage.getItem('meowBest')||0}catch(e){}
+function reset(){score=0;stage=1;y=0;vy=0;obs=[];mouse=null;coins=[];wait=60;mwait=240;banner=0;t=0}
+reset();
+function jump(){
+  if(state==='over'&&performance.now()-overAt<500)return;
+  if(state!=='play'){reset();state='play';return}
+  if(y===0)vy=-13;
+}
+c.addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();jump()}});
+
+function update(){
+  t++;
+  const speed=5+(stage-1)*0.4;
+  vy+=0.8;y+=vy;if(y>=0){y=0;vy=0}
+  if(--wait<=0){
+    obs.push({x:W+30,gun:stage>5&&Math.random()<0.6});
+    wait=55+Math.random()*60;
+  }
+  obs.forEach(o=>o.x-=speed);obs=obs.filter(o=>o.x>-40);
+  if(--mwait<=0){mouse={x:W+20,y:G-95-Math.random()*30};mwait=300+Math.random()*300}
+  if(mouse){
+    mouse.x-=speed;
+    if(Math.abs(mouse.x-85)<28&&Math.abs(mouse.y-(G-28+y))<28){
+      score+=50;coins.push({x:mouse.x,y:mouse.y,life:40});mouse=null;
+    }else if(mouse.x<-30)mouse=null;
+  }
+  coins.forEach(m=>{m.y-=1.5;m.life--});coins=coins.filter(m=>m.life>0);
+  if(obs.some(o=>Math.abs(o.x-72)<24&&y>-38)){
+    state='over';overAt=performance.now();
+    if(score>best){best=Math.floor(score);try{localStorage.setItem('meowBest',best)}catch(e){}}
+  }
+  score+=speed*0.04;
+  const s=Math.min(10,1+Math.floor(score/1000));
+  if(s!==stage){stage=s;banner=90}
+  if(banner)banner--;
+}
+function line(col,w,...p){
+  x.strokeStyle=col;x.lineWidth=w;x.lineCap='round';x.beginPath();x.moveTo(p[0],p[1]);
+  for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.stroke();
+}
+function oval(col,a,b,rx,ry){x.fillStyle=col;x.beginPath();x.ellipse(a,b,rx,ry,0,0,7);x.fill()}
+function tri(col,...p){x.fillStyle=col;x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(p[2],p[3]);x.lineTo(p[4],p[5]);x.fill()}
+function cat(){
+  const f=FUR[stage-1],run=state==='play'&&y===0;
+  x.save();x.translate(70,G+y);
+  line(f,7,-12,-22,-28,-26,-30,-42);
+  [-10,0,10,18].forEach((a,i)=>line(f,6,a,-16,a+(run?Math.sin(t*0.4+i*1.6)*6:-4),-3));
+  oval(f,2,-20,20,11);
+  tri(f,14,-38,13,-55,25,-44);tri(f,25,-44,36,-55,35,-37);
+  oval(f,24,-33,13,12);
+  oval('#111',20,-35,2,3);oval('#111',30,-35,2,3);oval('#c2606a',27,-29,2.5,2);
+  [-2,2].forEach(d=>{line('#444',1,31,-28,45,-29+d*2);line('#444',1,18,-28,5,-29+d*2)});
+  x.restore();
+}
+function person(o){
+  const a=o.x,skin='#E8B98C',body=stage>7?'#8fb3ff':'#3B4A6B';
+  line(body,6,a-7,G-3,a,G-18,a+7,G-3);
+  line(body,9,a,G-18,a,G-34);
+  line(skin,5,a-17,G-33,a,G-30,a+17,G-33);
+  oval(skin,a,G-42,8,8);
+  if(o.gun)line('#999',5,a-28,G-33,a-17,G-33);
+}
+function text(s,a,b,size,col){
+  x.fillStyle=col;x.font='bold '+size+'px sans-serif';x.textAlign='center';x.fillText(s,a,b);
+}
+function draw(){
+  x.setTransform(1,0,0,1,0,0);
+  x.fillStyle=SKY[stage-1];x.fillRect(0,0,c.width,c.height);
+  x.scale(k*devicePixelRatio,k*devicePixelRatio);
+  x.translate((innerWidth/k-W)/2,0);
+  const side=(innerWidth/k-W)/2;
+  x.fillStyle=LAND[stage-1];x.fillRect(-side,G,W+side*2,H-G);
+  const ink=stage>7?'#fff':'#222';
+  line(ink,2,-side,G,W+side,G);
+  obs.forEach(person);
+  if(mouse){
+    line('#9b8b7a',2,mouse.x+9,mouse.y,mouse.x+22,mouse.y-8);
+    oval('#9b8b7a',mouse.x,mouse.y,11,7);oval('#9b8b7a',mouse.x-7,mouse.y-6,4,4);
+    oval('#111',mouse.x-8,mouse.y-1,1.5,1.5);
+  }
+  cat();
+  coins.forEach(m=>text('$ +50',m.x,m.y,15,'#1c7c54'));
+  text('Score '+Math.floor(score),60,24,14,ink);
+  text('Stage '+stage+'/10',W-60,24,14,ink);
+  if(banner)text('Stage '+stage,W/2,H*0.3,28,ink);
+  if(state==='ready')text('Meow Run: tap to start',W/2,H*0.35,22,ink);
+  if(state==='over'){
+    text('Game over! Tap to restart',W/2,H*0.35,22,ink);
+    text('Best '+best,W/2,H*0.35+26,15,ink);
+  }
+}
+let last=0,acc=0;
+function loop(now){
+  acc+=Math.min(100,now-last);last=now;
+  while(acc>=16.67){if(state==='play')update();acc-=16.67}
+  draw();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
