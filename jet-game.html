@@ -15,11 +15,11 @@ button{position:fixed;right:10px;top:40px;background:#222;color:#fff;border:1px 
 <canvas id="c" aria-label="Jet shooter game"></canvas>
 <button id="m">Sound on</button>
 <script>
-const c=document.getElementById('c'),x=c.getContext('2d'),mb=document.getElementById('m');
-const W=380;let H,k;
+const c=document.getElementById('c'),x=c.getContext('2d',{alpha:false}),mb=document.getElementById('m');
+const W=380;let H,k,dpr=1;
 function resize(){
   k=Math.min(innerWidth/W,innerHeight/560);H=innerHeight/k;
-  c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio;
+  dpr=Math.min(devicePixelRatio||1,2);c.width=innerWidth*dpr;c.height=innerHeight*dpr;
 }
 addEventListener('resize',resize);resize();
 
@@ -32,10 +32,15 @@ function tone(a,b,d,type,vol){
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
   o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);
 }
+const cache={};
 function noise(d,f,vol){
   if(muted||!ac)return;
-  const n=Math.floor(ac.sampleRate*d),buf=ac.createBuffer(1,n,ac.sampleRate),a=buf.getChannelData(0);
-  for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);
+  let buf=cache[d];
+  if(!buf){
+    const n=Math.floor(ac.sampleRate*d);buf=cache[d]=ac.createBuffer(1,n,ac.sampleRate);
+    const a=buf.getChannelData(0);
+    for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n);
+  }
   const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();
   s.buffer=buf;fl.type='lowpass';fl.frequency.value=f;g.gain.value=vol;
   s.connect(fl);fl.connect(g);g.connect(ac.destination);s.start();
@@ -72,6 +77,7 @@ addEventListener('pointercancel',()=>down=false);
 
 const near=(a,b,r)=>Math.hypot(a.x-b.x,a.y-b.y)<r;
 function burst(p,n){
+  n=Math.min(n,120-bits.length);
   for(let i=0;i<n;i++){
     const a=Math.random()*7,s=1+Math.random()*4;
     bits.push({x:p.x,y:p.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:40,c:pick()});
@@ -147,7 +153,7 @@ function plane(a,b,s,col,flip){
 function text(s,a,b,size,col){x.fillStyle=col;x.font='bold '+size+'px sans-serif';x.textAlign='center';x.fillText(s,a,b)}
 function draw(){
   x.setTransform(1,0,0,1,0,0);x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
-  const d=devicePixelRatio;x.setTransform(k*d,0,0,k*d,(innerWidth-W*k)/2*d,0);
+  const d=dpr;x.setTransform(k*d,0,0,k*d,(innerWidth-W*k)/2*d,0);
   stars.forEach(s=>{s.p+=0.04;x.globalAlpha=0.5+0.5*Math.sin(s.p);oval('#fff',s.x,s.y,1,1)});
   x.globalAlpha=1;
   bul.forEach(b=>oval(COL[(b.y/40&7)%7],b.x,b.y,3,9));
