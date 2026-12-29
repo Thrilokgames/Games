@@ -124,6 +124,29 @@ function loop(now){
   draw();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+let ac,mute=false,n=0;
+const tune=[523,659,784,659,880,784,659,0,587,698,880,698,784,659,587,0];
+function beep(f,d,v,type){
+  if(!ac||mute||!f)return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);
+}
+addEventListener('pointerdown',()=>{
+  if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();
+  ac.resume();
+});
+setInterval(()=>{
+  if(state!=='play'||document.hidden)return;
+  beep(tune[n%16],0.2,0.08,'triangle');
+  if(n%4===0)beep(n%16<8?131:147,0.4,0.12,'sine');
+  n++;
+},200);
+const mb=document.createElement('button');
+mb.textContent='Music on';
+mb.style.cssText='position:fixed;right:8px;bottom:8px;padding:8px 12px;border-radius:8px';
+mb.onclick=()=>{mute=!mute;mb.textContent=mute?'Music off':'Music on'};
+document.body.appendChild(mb);
 </script>
 </body>
 </html>
